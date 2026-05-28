@@ -1,0 +1,134 @@
+{
+  "Id": "mixed-pipeline-v1",
+  "Name": "Mixed Pipeline Workflow",
+  "Version": "1.0.0",
+  "Description": "Complex workflow combining sequential, parallel, and conditional control structures",
+  "Steps": [
+    {
+      "Id": "fetch-input",
+      "Name": "Fetch Input Data",
+      "Action": {
+        "StepType": "BlobRead",
+        "BlobConfig": {
+          "ConnectionStringSetting": "AzureWebJobsStorage",
+          "ContainerName": "input",
+          "BlobName": "latest-data.json"
+        }
+      }
+    },
+    {
+      "Id": "parallel-enrichment",
+      "Name": "Enrich Data in Parallel",
+      "ControlType": "Parallel",
+      "Steps": [
+        {
+          "Id": "enrich-user-data",
+          "Name": "Enrich User Data via API",
+          "Action": {
+            "StepType": "HttpCall",
+            "HttpConfig": {
+              "Url": "https://api.example.com/users/enrich",
+              "Method": "POST",
+              "TimeoutSeconds": 30
+            }
+          },
+          "RetryPolicy": {
+            "MaxRetries": 3,
+            "RetryIntervalSeconds": 5
+          }
+        },
+        {
+          "Id": "enrich-product-data",
+          "Name": "Enrich Product Data from Cosmos",
+          "Action": {
+            "StepType": "CosmosRead",
+            "CosmosConfig": {
+              "ConnectionStringSetting": "CosmosDbConnectionString",
+              "DatabaseName": "ProductsDB",
+              "ContainerName": "Products",
+              "Query": "SELECT * FROM c WHERE c.active = true"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Id": "conditional-processing",
+      "Name": "Process Based on Region",
+      "ControlType": "Conditional",
+      "ConditionalBranches": [
+        {
+          "Condition": {
+            "Field": "region",
+            "Operator": "eq",
+            "Value": "US"
+          },
+          "Steps": [
+            {
+              "Id": "us-processing",
+              "Name": "US Region Processing",
+              "Action": {
+                "StepType": "HttpCall",
+                "HttpConfig": {
+                  "Url": "https://api.us.example.com/process",
+                  "Method": "POST"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "Condition": {
+            "Field": "region",
+            "Operator": "eq",
+            "Value": "EU"
+          },
+          "Steps": [
+            {
+              "Id": "eu-processing",
+              "Name": "EU Region Processing",
+              "Action": {
+                "StepType": "HttpCall",
+                "HttpConfig": {
+                  "Url": "https://api.eu.example.com/process",
+                  "Method": "POST"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "DefaultSteps": [
+        {
+          "Id": "default-processing",
+          "Name": "Default Region Processing",
+          "Action": {
+            "StepType": "HttpCall",
+            "HttpConfig": {
+              "Url": "https://api.global.example.com/process",
+              "Method": "POST"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Id": "save-output",
+      "Name": "Save Final Output",
+      "Action": {
+        "StepType": "BlobWrite",
+        "BlobConfig": {
+          "ConnectionStringSetting": "AzureWebJobsStorage",
+          "ContainerName": "output",
+          "BlobName": "processed-result.json"
+        }
+      }
+    }
+  ],
+  "TimeoutSeconds": 900,
+  "CreatedAt": "2026-01-15T00:00:00Z",
+  "Tags": {
+    "category": "data-pipeline",
+    "type": "mixed"
+  }
+}

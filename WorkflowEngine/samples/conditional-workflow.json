@@ -1,0 +1,140 @@
+{
+  "Id": "approval-workflow-v1",
+  "Name": "Approval Workflow with Conditional Branching",
+  "Version": "1.0.0",
+  "Description": "Conditional workflow that branches based on approval status and amount",
+  "Steps": [
+    {
+      "Id": "submit-request",
+      "Name": "Submit Approval Request",
+      "Action": {
+        "StepType": "CosmosRead",
+        "CosmosConfig": {
+          "ConnectionStringSetting": "CosmosDbConnectionString",
+          "DatabaseName": "ApprovalsDB",
+          "ContainerName": "Requests",
+          "DocumentId": "{{requestId}}",
+          "PartitionKey": "{{department}}"
+        }
+      }
+    },
+    {
+      "Id": "conditional-routing",
+      "Name": "Route Based on Amount and Status",
+      "ControlType": "Conditional",
+      "ConditionalBranches": [
+        {
+          "Condition": {
+            "Field": "amount",
+            "Operator": "gt",
+            "Value": 10000
+          },
+          "Steps": [
+            {
+              "Id": "manager-approval",
+              "Name": "Request Manager Approval",
+              "Action": {
+                "StepType": "HttpCall",
+                "HttpConfig": {
+                  "Url": "https://api.example.com/approvals/manager",
+                  "Method": "POST",
+                  "Body": {
+                    "requestId": "{{requestId}}",
+                    "level": "manager"
+                  }
+                }
+              }
+            },
+            {
+              "Id": "vp-approval",
+              "Name": "Request VP Approval",
+              "Action": {
+                "StepType": "HttpCall",
+                "HttpConfig": {
+                  "Url": "https://api.example.com/approvals/vp",
+                  "Method": "POST",
+                  "Body": {
+                    "requestId": "{{requestId}}",
+                    "level": "vp"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "Condition": {
+            "Field": "amount",
+            "Operator": "gt",
+            "Value": 1000
+          },
+          "Steps": [
+            {
+              "Id": "manager-approval-only",
+              "Name": "Request Manager Approval Only",
+              "Action": {
+                "StepType": "HttpCall",
+                "HttpConfig": {
+                  "Url": "https://api.example.com/approvals/manager",
+                  "Method": "POST",
+                  "Body": {
+                    "requestId": "{{requestId}}",
+                    "level": "manager"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "DefaultSteps": [
+        {
+          "Id": "auto-approve",
+          "Name": "Auto Approve Low Amount",
+          "Action": {
+            "StepType": "HttpCall",
+            "HttpConfig": {
+              "Url": "https://api.example.com/approvals/auto",
+              "Method": "POST",
+              "Body": {
+                "requestId": "{{requestId}}",
+                "status": "approved"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Id": "save-result",
+      "Name": "Save Approval Result",
+      "Action": {
+        "StepType": "CosmosWrite",
+        "CosmosConfig": {
+          "ConnectionStringSetting": "CosmosDbConnectionString",
+          "DatabaseName": "ApprovalsDB",
+          "ContainerName": "Results",
+          "PartitionKey": "{{department}}"
+        }
+      }
+    },
+    {
+      "Id": "archive-request",
+      "Name": "Archive to Blob Storage",
+      "Action": {
+        "StepType": "BlobWrite",
+        "BlobConfig": {
+          "ConnectionStringSetting": "AzureWebJobsStorage",
+          "ContainerName": "archived-approvals",
+          "BlobName": "{{requestId}}/result.json"
+        }
+      }
+    }
+  ],
+  "TimeoutSeconds": 3600,
+  "CreatedAt": "2026-01-15T00:00:00Z",
+  "Tags": {
+    "category": "approval",
+    "environment": "production"
+  }
+}

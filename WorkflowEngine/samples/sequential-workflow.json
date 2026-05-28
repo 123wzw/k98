@@ -1,0 +1,88 @@
+{
+  "Id": "order-processing-v1",
+  "Name": "Order Processing Workflow",
+  "Version": "1.0.0",
+  "Description": "Sequential workflow for processing customer orders - validate, process payment, ship",
+  "Steps": [
+    {
+      "Id": "validate-order",
+      "Name": "Validate Order",
+      "Action": {
+        "StepType": "HttpCall",
+        "HttpConfig": {
+          "Url": "https://api.example.com/orders/validate",
+          "Method": "POST",
+          "Headers": {
+            "Authorization": "Bearer {{token}}",
+            "Content-Type": "application/json"
+          },
+          "Body": {
+            "orderId": "{{orderId}}",
+            "items": "{{items}}"
+          },
+          "TimeoutSeconds": 30
+        }
+      },
+      "RetryPolicy": {
+        "MaxRetries": 3,
+        "RetryIntervalSeconds": 5,
+        "BackoffCoefficient": 2.0,
+        "MaxRetryIntervalSeconds": 60,
+        "RetryOn": ["HttpRequestException", "TimeoutException"]
+      }
+    },
+    {
+      "Id": "process-payment",
+      "Name": "Process Payment",
+      "Action": {
+        "StepType": "HttpCall",
+        "HttpConfig": {
+          "Url": "https://api.example.com/payments/process",
+          "Method": "POST",
+          "Body": {
+            "orderId": "{{orderId}}",
+            "amount": "{{amount}}",
+            "currency": "USD"
+          },
+          "TimeoutSeconds": 60
+        }
+      },
+      "RetryPolicy": {
+        "MaxRetries": 2,
+        "RetryIntervalSeconds": 10,
+        "BackoffCoefficient": 1.5
+      }
+    },
+    {
+      "Id": "save-order",
+      "Name": "Save Order to Cosmos DB",
+      "Action": {
+        "StepType": "CosmosWrite",
+        "CosmosConfig": {
+          "ConnectionStringSetting": "CosmosDbConnectionString",
+          "DatabaseName": "OrdersDB",
+          "ContainerName": "Orders",
+          "PartitionKey": "{{customerId}}"
+        }
+      }
+    },
+    {
+      "Id": "upload-receipt",
+      "Name": "Upload Receipt to Blob Storage",
+      "Action": {
+        "StepType": "BlobWrite",
+        "BlobConfig": {
+          "ConnectionStringSetting": "AzureWebJobsStorage",
+          "ContainerName": "receipts",
+          "BlobName": "{{orderId}}/receipt.json"
+        }
+      }
+    }
+  ],
+  "TimeoutSeconds": 600,
+  "CreatedAt": "2026-01-15T00:00:00Z",
+  "Tags": {
+    "category": "order-processing",
+    "environment": "production"
+  }
+}

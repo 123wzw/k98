@@ -1,0 +1,72 @@
+{
+  "Id": "parallel-data-pipeline-v1",
+  "Name": "Parallel Data Pipeline",
+  "Version": "1.0.0",
+  "Description": "Parallel workflow that fetches data from multiple sources simultaneously",
+  "Steps": [
+    {
+      "Id": "parallel-fetch",
+      "Name": "Fetch Data in Parallel",
+      "ControlType": "Parallel",
+      "Steps": [
+        {
+          "Id": "fetch-users",
+          "Name": "Fetch Users from API",
+          "Action": {
+            "StepType": "HttpCall",
+            "HttpConfig": {
+              "Url": "https://api.example.com/users",
+              "Method": "GET",
+              "TimeoutSeconds": 30
+            }
+          }
+        },
+        {
+          "Id": "fetch-orders",
+          "Name": "Fetch Orders from Cosmos DB",
+          "Action": {
+            "StepType": "CosmosRead",
+            "CosmosConfig": {
+              "ConnectionStringSetting": "CosmosDbConnectionString",
+              "DatabaseName": "OrdersDB",
+              "ContainerName": "Orders",
+              "Query": "SELECT * FROM c WHERE c.status = 'pending'"
+            }
+          }
+        },
+        {
+          "Id": "fetch-config",
+          "Name": "Read Config from Blob",
+          "Action": {
+            "StepType": "BlobRead",
+            "BlobConfig": {
+              "ConnectionStringSetting": "AzureWebJobsStorage",
+              "ContainerName": "config",
+              "BlobName": "pipeline-config.json"
+            }
+          }
+        }
+      ],
+      "ContinueOnError": false
+    },
+    {
+      "Id": "aggregate-results",
+      "Name": "Aggregate All Results",
+      "Action": {
+        "StepType": "CosmosWrite",
+        "CosmosConfig": {
+          "ConnectionStringSetting": "CosmosDbConnectionString",
+          "DatabaseName": "AnalyticsDB",
+          "ContainerName": "Aggregations",
+          "PartitionKey": "pipeline-run"
+        }
+      }
+    }
+  ],
+  "TimeoutSeconds": 300,
+  "CreatedAt": "2026-01-15T00:00:00Z",
+  "Tags": {
+    "category": "data-pipeline",
+    "environment": "production"
+  }
+}
